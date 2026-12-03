@@ -45,10 +45,13 @@ back up, copy, start, health check, roll back on failure.
 ## Repository layout
 
 ```
-app/main.py               API endpoints
-app/db.py                 database connection (reads DATABASE_URL)
-db/schema.sql             customers table, safe to re-run
-tests/                    pytest tests (11); conftest.py empties the table before each test
+app/main.py               the app, root (redirects to /docs) and /health
+app/customers.py          customer endpoints
+app/schemas.py            request and response shapes (the API contract)
+app/models.py             customers table as an ORM class (SQLAlchemy)
+app/db.py                 database engine and sessions (reads DATABASE_URL)
+db/schema.sql             customers table, safe to re-run; must match app/models.py
+tests/                    pytest tests (24); conftest.py empties the table before each test
 requirements.txt          Python packages
 .github/workflows/ci.yml  the pipeline
 integration/              .NET 8 console EXE, stand-in for a real integration
@@ -60,12 +63,19 @@ deploy/install-runner.ps1 one-time runner install on the VM
 
 | Method | Path | Result |
 |---|---|---|
+| GET | `/` | redirects to `/docs` |
 | GET | `/health` | 200 if the app can reach its database, else 503 |
 | POST | `/customers` | 201 created, 409 email already used, 422 invalid body |
 | GET | `/customers` | active customers only |
-| PUT | `/customers/{id}` | 200, 404 unknown id, 409 email taken |
+| GET | `/customers/search?name=...` | active customers whose name contains the text (any case) |
+| GET | `/customers/lookup?id=...` or `?email=...` | one customer; exactly one of the two, else 422 |
+| GET | `/customers/{id}` | one customer (active or not), 404 unknown id |
+| PATCH | `/customers/{id}` | changes only the fields sent; 404 unknown id, 409 email taken |
 | POST | `/customers/{id}/deactivate` | soft delete (row kept, marked inactive) |
 | POST | `/customers/{id}/activate` | undo deactivate |
+
+Limits: name 100, email 254, phone 20 characters (checked by the API and the table).
+Set `SQL_ECHO=1` to print the SQL the ORM sends.
 
 Interactive docs at `/docs` on any running instance.
 
@@ -93,5 +103,5 @@ python -m pytest
 - Secrets are in GitHub environment secrets and app settings, not Azure Key Vault.
 - One PostgreSQL server holds all three databases, so environment isolation stops at the database server.
 - The VM runner and the integration task run as SYSTEM; a real setup would use a low-privilege account.
-- `db/schema.sql` only creates the table; changing existing columns would need a migration tool.
-- `requirements.txt` is a full `pip freeze` saved as UTF-16; it should list only direct dependencies in UTF-8.
+- `db/schema.sql` only creates the table; changing existing columns would need a migration tool. The table is also described in `app/models.py`, so the two must be kept in sync.
+- `requirements.txt` is a full `pip freeze`; it should list only direct dependencies.
