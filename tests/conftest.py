@@ -1,8 +1,11 @@
 """Shared test setup, run automatically by pytest before every test."""
 
 import os
+
 import pytest
-from app.db import get_connection
+from sqlalchemy import text
+
+from app.db import get_engine
 
 
 @pytest.fixture(autouse=True)
@@ -14,7 +17,7 @@ def clean_table():
     """
     url = os.environ["DATABASE_URL"]
     assert url.endswith("_test"), "Tests must run against a database ending in _test"
-    with get_connection() as conn:
+    with get_engine().begin() as conn:
         # RESTART IDENTITY resets the id counter so every test starts from id 1.
-        conn.execute("TRUNCATE customers RESTART IDENTITY")
+        conn.execute(text("TRUNCATE customers RESTART IDENTITY"))
     yield
