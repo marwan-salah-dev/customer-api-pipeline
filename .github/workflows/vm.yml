@@ -1,0 +1,76 @@
+# VM pipeline: builds the .NET integration EXE and deploys it to the private VM.
+# Separate from the API pipeline (ci.yml): the two apps share no code, so each
+# one only builds and deploys when its own files change.
+#
+# Flow on a push to main that changes the EXE:
+#   build-integration ──> deploy-vm*
+#   (* waits for approval on the vm environment)
+#
+# On a pull request or a push to any other branch, only build-integration runs.
+
+name: VM
+
+on:
+  push:
+    paths:
+      - "integration/**"
+      - "deploy/**"
+      - ".github/workflows/vm.yml"
+  # No paths here: build-integration runs on every pull request, so it can be
+  # a required check in the ruleset without ever blocking a PR.
+  pull_request:
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Build the .NET integration EXE (stands in for the team's integrations).
+  # Runs on every pull request and on pushes that change the EXE.
+  # ---------------------------------------------------------------------------
+  build-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the code
+        uses: actions/checkout@v5
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      # Release build for 64-bit Windows with the .NET runtime bundled inside,
+      # so the VM needs nothing installed. publish runs restore and build itself.
+      - name: Publish the integration for Windows
+        run: dotnet publish integration -c Release -r win-x64 --self-contained true -o pkg/app
+
+      # Ship the deploy script inside the package so the VM job needs no checkout.
+      - name: Add the deploy script
+        run: cp deploy/deploy-vm.ps1 pkg/
+
+      - name: Save the package
+        uses: actions/upload-artifact@v5
+        with:
+          name: integration-package
+          path: pkg
+
+  # ---------------------------------------------------------------------------
+  # Deploy the EXE to the private VM. Waits for approval (vm environment).
+  # The VM has no public IP, so GitHub cannot reach in: a self-hosted runner
+  # installed on the VM polls GitHub (outbound only, via a NAT gateway) and
+  # picks up jobs with these labels.
+  # ---------------------------------------------------------------------------
+  deploy-vm:
+    needs: build-integration
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: [self-hosted, windows, vm]
+    environment: vm
+
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@v5
+        with:
+          name: integration-package
+          path: package
+
+      # Stop, back up, copy, start, health check, roll back on failure.
+      - name: Deploy to the VM
+        shell: powershell
+        run: .\package\deploy-vm.ps1 -PackageDir "$env:GITHUB_WORKSPACE\package\app"

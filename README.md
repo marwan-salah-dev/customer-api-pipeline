@@ -11,13 +11,13 @@ test, UAT and production, with approvals and health checks at each stage.
 ## Pipeline
 
 ```
-push / pull request (any branch)
-  ├─ build               tests against a throwaway PostgreSQL, packages api.zip
-  └─ build-integration   publishes the .NET EXE for Windows
+Two workflows, one per app:
+  ci.yml (API)  build ─> deploy-test ─> deploy-uat* ─> deploy-production*
+                                                     (staging slot, swap, rollback)
+  vm.yml (EXE)  build-integration ─> deploy-vm*
 
-push to main only
-  build ─> deploy-test ─> deploy-uat* ─> deploy-production* ─> deploy-vm*
-                                                (staging slot, swap, rollback)
+pull request (any branch): both builds run, nothing deploys
+push to main: each workflow deploys only if its own files changed
 * waits for a required reviewer
 ```
 
@@ -36,8 +36,9 @@ back up, copy, start, health check, roll back on failure.
 
 | Control | Where | Effect |
 |---|---|---|
-| Deploy jobs only on push to `main` | `ci.yml` (`if:`) | Branches and pull requests are built and tested, never deployed |
-| Ruleset `protect-main` | Settings > Rules | `main` changes only through a pull request with a passing `build`; no force push or deletion |
+| Deploy jobs only on push to `main` | `ci.yml`, `vm.yml` (`if:`) | Branches and pull requests are built and tested, never deployed |
+| Path filters on push | `ci.yml`, `vm.yml` (`paths:`) | Each app deploys only when its own files change; pull requests always run both builds |
+| Ruleset `protect-main` | Settings > Rules | `main` changes only through a pull request with passing `build` and `build-integration`; no force push or deletion |
 | Environments `uat`, `production`, `vm` | Settings > Environments | Required reviewer and `main`-only deployment; set outside the YAML so it cannot be edited away |
 | One managed identity per environment | Azure | Contributor on its own resource group only; federated credential trusts only this repo + environment |
 | Secrets | GitHub environment secrets, app settings | No secret in the repo; the connection string is read from `DATABASE_URL` |
@@ -53,7 +54,8 @@ app/db.py                 database engine and sessions (reads DATABASE_URL)
 db/schema.sql             customers table, safe to re-run; must match app/models.py
 tests/                    pytest tests (24); conftest.py empties the table before each test
 requirements.txt          Python packages
-.github/workflows/ci.yml  the pipeline
+.github/workflows/ci.yml  API pipeline (test, UAT, production)
+.github/workflows/vm.yml  VM pipeline (EXE to the private VM)
 integration/              .NET 8 console EXE, stand-in for a real integration
 deploy/deploy-vm.ps1      VM deploy with backup and rollback
 deploy/install-runner.ps1 one-time runner install on the VM

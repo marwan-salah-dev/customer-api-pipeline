@@ -1,22 +1,32 @@
-# CI/CD pipeline for the Customer API (Web Apps) and the integration EXE (private VM).
+# API pipeline: tests the Customer API and deploys it to the three Web Apps.
+# The integration EXE for the private VM has its own workflow, vm.yml.
 #
-# Flow on a push to main:
-#   build ──> deploy-test ──> deploy-uat* ──> deploy-production* ──┐
-#   build-integration ─────────────────────────────────────────────┴──> deploy-vm*
+# Flow on a push to main that changes the API:
+#   build ──> deploy-test ──> deploy-uat* ──> deploy-production*
 #   (* waits for approval: required reviewers are set on the GitHub environment)
 #
-# On a pull request or a push to any other branch, only build and
-# build-integration run: code is tested and packaged, never deployed.
+# On a pull request or a push to any other branch, only build runs:
+# code is tested and packaged, never deployed.
 #
 # Access to Azure uses OIDC (no stored password): each environment has its own
 # managed identity whose federated credential trusts only this repo + environment.
 # Approvals and branch rules live in repo Settings > Environments, not in this
 # file, so editing the YAML cannot remove them.
 
-name: CI
+name: API
 
 on:
-  push:          # every branch
+  # Pushes only run when API files change, so a change to the EXE alone
+  # doesn't send the API through test, UAT and production again.
+  push:
+    paths:
+      - "app/**"
+      - "db/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/ci.yml"
+  # No paths here on purpose: the ruleset requires the build check on every
+  # pull request, so it must always run or the PR could never be merged.
   pull_request:
 
 jobs:
@@ -279,57 +289,3 @@ jobs:
       - name: Close the database door
         if: always()
         run: az postgres flexible-server firewall-rule delete --resource-group rg-customers-test --server-name pg-cust-marwan-denmarkeast --name ci-runner --yes
-
-  # ---------------------------------------------------------------------------
-  # Build the .NET integration EXE (stands in for the team's integrations).
-  # Runs on every push and pull request, in parallel with build.
-  # ---------------------------------------------------------------------------
-  build-integration:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Fetch the code
-        uses: actions/checkout@v5
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
-      # Release build for 64-bit Windows with the .NET runtime bundled inside,
-      # so the VM needs nothing installed. publish runs restore and build itself.
-      - name: Publish the integration for Windows
-        run: dotnet publish integration -c Release -r win-x64 --self-contained true -o pkg/app
-
-      # Ship the deploy script inside the package so the VM job needs no checkout.
-      - name: Add the deploy script
-        run: cp deploy/deploy-vm.ps1 pkg/
-
-      - name: Save the package
-        uses: actions/upload-artifact@v5
-        with:
-          name: integration-package
-          path: pkg
-
-  # ---------------------------------------------------------------------------
-  # Deploy the EXE to the private VM. Waits for approval (vm environment).
-  # The VM has no public IP, so GitHub cannot reach in: a self-hosted runner
-  # installed on the VM polls GitHub (outbound only, via a NAT gateway) and
-  # picks up jobs with these labels.
-  # ---------------------------------------------------------------------------
-  deploy-vm:
-    needs: [build-integration, deploy-production]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: [self-hosted, windows, vm]
-    environment: vm
-
-    steps:
-      - name: Download the package
-        uses: actions/download-artifact@v5
-        with:
-          name: integration-package
-          path: package
-
-      # Stop, back up, copy, start, health check, roll back on failure.
-      - name: Deploy to the VM
-        shell: powershell
-        run: .\package\deploy-vm.ps1 -PackageDir "$env:GITHUB_WORKSPACE\package\app"
