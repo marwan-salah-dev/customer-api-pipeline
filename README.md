@@ -22,7 +22,7 @@ push to main only
 ```
 
 Every Web App deploy: download the package, log in to Azure (OIDC, no password),
-open the database firewall for the runner, update the tables (`db/schema.sql`),
+open the database firewall for the runner, create the table if missing (`db/schema.sql`),
 deploy the zip, check `/health`, close the firewall (always, even on failure).
 
 Production deploys to a staging slot, checks it, swaps it live, checks again, and
