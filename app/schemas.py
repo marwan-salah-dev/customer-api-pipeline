@@ -5,10 +5,11 @@ is missing, has the wrong type or is too long, so bad data never reaches the dat
 """
 
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models import EMAIL_MAX, NAME_MAX, PHONE_MAX
+from app.models import EMAIL_MAX, NAME_MAX, PHONE_MAX, PRODUCT_MAX
 
 
 class CustomerCreate(BaseModel):
@@ -48,3 +49,29 @@ class CustomerOut(BaseModel):
     active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class OrderCreate(BaseModel):
+    """Body for POST /customers/{id}/orders. The customer comes from the URL, not the body."""
+
+    product: str = Field(min_length=1, max_length=PRODUCT_MAX)
+    # gt=0 is the same rule as CHECK (amount > 0); max_digits and decimal_places match NUMERIC(10, 2)
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+
+
+class OrderOut(BaseModel):
+    """What the API sends back for an order."""
+
+    model_config = ConfigDict(from_attributes=True)  # lets it read an Order ORM object
+
+    id: int
+    customer_id: int
+    product: str
+    amount: Decimal
+    created_at: datetime
+
+
+class CustomerWithOrders(CustomerOut):
+    """A customer with all their orders (GET /customers/{id}/orders)."""
+
+    orders: list[OrderOut]
