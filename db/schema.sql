@@ -12,3 +12,15 @@ CREATE TABLE IF NOT EXISTS customers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()                 -- set by the ORM on every update
 );
+
+-- Orders table: each order belongs to one customer (the foreign key).
+CREATE TABLE IF NOT EXISTS orders (
+    id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- the database generates it
+    customer_id INTEGER NOT NULL REFERENCES customers (id),        -- must be an existing customer
+    product     VARCHAR(100) NOT NULL,
+    amount      NUMERIC(10, 2) NOT NULL CHECK (amount > 0),        -- exact money, never 0 or negative
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Postgres doesn't index a foreign key by itself; joins on customer_id need it.
+CREATE INDEX IF NOT EXISTS ix_orders_customer_id ON orders (customer_id);

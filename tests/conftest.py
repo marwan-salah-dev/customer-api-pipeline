@@ -10,7 +10,7 @@ from app.db import get_engine
 
 @pytest.fixture(autouse=True)
 def clean_table():
-    """Start every test with an empty customers table.
+    """Start every test with empty customers and orders tables.
 
     Safety check: refuse to run unless DATABASE_URL points at a database whose
     name ends in _test, so the tests can never wipe a real database.
@@ -18,6 +18,7 @@ def clean_table():
     url = os.environ["DATABASE_URL"]
     assert url.endswith("_test"), "Tests must run against a database ending in _test"
     with get_engine().begin() as conn:
-        # RESTART IDENTITY resets the id counter so every test starts from id 1.
-        conn.execute(text("TRUNCATE customers RESTART IDENTITY"))
+        # orders is emptied together with customers because it points at it.
+        # RESTART IDENTITY resets the id counters so every test starts from id 1.
+        conn.execute(text("TRUNCATE orders, customers RESTART IDENTITY"))
     yield
