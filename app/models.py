@@ -6,9 +6,10 @@ Keep this in sync with db/schema.sql, which the pipeline runs to create the tabl
 """
 
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import Boolean, DateTime, Identity, Integer, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Identity, Integer, Numeric, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -16,6 +17,7 @@ from app.db import Base
 NAME_MAX = 100
 EMAIL_MAX = 254   # longest email address the email standard allows
 PHONE_MAX = 20    # international numbers are at most 15 digits, plus "+" and spaces
+PRODUCT_MAX = 100
 
 
 class Customer(Base):
@@ -34,3 +36,20 @@ class Customer(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+    # One customer has many orders: customer.orders gives them as a list
+    orders: Mapped[list["Order"]] = relationship(back_populates="customer")
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    # ForeignKey: must be an existing customers.id (REFERENCES in schema.sql)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), nullable=False, index=True)
+    product: Mapped[str] = mapped_column(String(PRODUCT_MAX), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # Each order has one customer: order.customer gives the Customer object
+    customer: Mapped["Customer"] = relationship(back_populates="orders")
