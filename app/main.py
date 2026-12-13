@@ -1,7 +1,8 @@
 """Customer API: creates the app and wires the pieces together.
 
     app/main.py       the app, the root address and /health
-    app/customers.py  the customer endpoints
+    app/customers.py  the customer endpoints (ORM version)
+    app/customers_sql.py  the same endpoints written as plain SQL, under /sql/customers
     app/orders.py     the order endpoints (an order belongs to a customer)
     app/joins.py      one example of each join type, in the ORM and in plain SQL
     app/payments.py   the payment endpoints (a payment pays part of an order)
@@ -20,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.customers import router as customers_router
+from app.customers_sql import router as customers_sql_router
 from app.joins import router as joins_router
 from app.orders import router as orders_router
 from app.payments import router as payments_router
@@ -28,6 +30,7 @@ from app.db import get_db
 
 app = FastAPI(title="Customer API")
 app.include_router(customers_router)
+app.include_router(customers_sql_router)
 app.include_router(orders_router)
 app.include_router(joins_router)
 app.include_router(payments_router)
