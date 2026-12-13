@@ -2,8 +2,9 @@
 
     app/main.py       the app, the root address and /health
     app/customers.py  the customer endpoints
+    app/orders.py     the order endpoints (an order belongs to a customer)
     app/schemas.py    request and response shapes (what callers send and get back)
-    app/models.py     the customers table as an ORM class
+    app/models.py     the customers and orders tables as ORM classes
     app/db.py         the database connection (engine and sessions)
 
 It is the sample application delivered by the CI/CD pipeline in .github/workflows/ci.yml.
@@ -16,10 +17,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.customers import router as customers_router
+from app.orders import router as orders_router
 from app.db import get_db
 
 app = FastAPI(title="Customer API")
 app.include_router(customers_router)
+app.include_router(orders_router)
 
 
 @app.get("/", include_in_schema=False)
