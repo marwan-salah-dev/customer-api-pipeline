@@ -3,6 +3,7 @@
     app/main.py       the app, the root address and /health
     app/customers.py  the customer endpoints
     app/orders.py     the order endpoints (an order belongs to a customer)
+    app/joins.py      one example of each join type, in the ORM and in plain SQL
     app/schemas.py    request and response shapes (what callers send and get back)
     app/models.py     the customers and orders tables as ORM classes
     app/db.py         the database connection (engine and sessions)
@@ -17,12 +18,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.customers import router as customers_router
+from app.joins import router as joins_router
 from app.orders import router as orders_router
 from app.db import get_db
 
 app = FastAPI(title="Customer API")
 app.include_router(customers_router)
 app.include_router(orders_router)
+app.include_router(joins_router)
 
 
 @app.get("/", include_in_schema=False)
