@@ -4,8 +4,10 @@
     app/customers.py  the customer endpoints
     app/orders.py     the order endpoints (an order belongs to a customer)
     app/joins.py      one example of each join type, in the ORM and in plain SQL
+    app/payments.py   the payment endpoints (a payment pays part of an order)
+    app/reports.py    the balance report that joins customers, orders and payments
     app/schemas.py    request and response shapes (what callers send and get back)
-    app/models.py     the customers and orders tables as ORM classes
+    app/models.py     the customers, orders and payments tables as ORM classes
     app/db.py         the database connection (engine and sessions)
 
 It is the sample application delivered by the CI/CD pipeline in .github/workflows/ci.yml.
@@ -20,12 +22,16 @@ from sqlalchemy.orm import Session
 from app.customers import router as customers_router
 from app.joins import router as joins_router
 from app.orders import router as orders_router
+from app.payments import router as payments_router
+from app.reports import router as reports_router
 from app.db import get_db
 
 app = FastAPI(title="Customer API")
 app.include_router(customers_router)
 app.include_router(orders_router)
 app.include_router(joins_router)
+app.include_router(payments_router)
+app.include_router(reports_router)
 
 
 @app.get("/", include_in_schema=False)

@@ -53,3 +53,17 @@ class Order(Base):
     )
     # Each order has one customer: order.customer gives the Customer object
     customer: Mapped["Customer"] = relationship(back_populates="orders")
+    # One order can be paid in parts: order.payments gives them as a list
+    payments: Mapped[list["Payment"]] = relationship(back_populates="order")
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    paid_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    order: Mapped["Order"] = relationship(back_populates="payments")

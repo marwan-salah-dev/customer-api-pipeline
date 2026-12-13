@@ -24,3 +24,13 @@ CREATE TABLE IF NOT EXISTS orders (
 
 -- Postgres doesn't index a foreign key by itself; joins on customer_id need it.
 CREATE INDEX IF NOT EXISTS ix_orders_customer_id ON orders (customer_id);
+
+-- Payments table: each payment pays (part of) one order, so an order can have several payments.
+CREATE TABLE IF NOT EXISTS payments (
+    id       INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders (id),               -- must be an existing order
+    amount   NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    paid_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS ix_payments_order_id ON payments (order_id);

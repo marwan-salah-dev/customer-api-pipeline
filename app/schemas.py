@@ -75,3 +75,31 @@ class CustomerWithOrders(CustomerOut):
     """A customer with all their orders (GET /customers/{id}/orders)."""
 
     orders: list[OrderOut]
+
+
+class PaymentCreate(BaseModel):
+    """Body for POST /orders/{id}/payments and PATCH /payments/{id}."""
+
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+
+
+class PaymentOut(BaseModel):
+    """What the API sends back for a payment."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    order_id: int
+    amount: Decimal
+    paid_at: datetime
+
+
+class CustomerBalance(BaseModel):
+    """One row of GET /reports/balances: what a customer ordered, paid and still owes."""
+
+    customer_id: int
+    name: str
+    order_count: int
+    total_ordered: Decimal
+    total_paid: Decimal
+    balance: Decimal
