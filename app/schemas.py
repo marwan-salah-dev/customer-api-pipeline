@@ -80,7 +80,7 @@ class CustomerWithOrders(CustomerOut):
 class PaymentCreate(BaseModel):
     """Body for POST /orders/{id}/payments and PATCH /payments/{id}."""
 
-    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    amount: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
 
 
 class PaymentOut(BaseModel):

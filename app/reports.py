@@ -20,9 +20,10 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 # and COALESCE turns their NULL totals into 0.
 BALANCES = """
     WITH order_totals AS (
-        SELECT customer_id, COUNT(*) AS order_count, SUM(amount) AS total_ordered
+        SELECT orders.customer_id, COUNT(*) AS order_count, SUM(orders.amount) AS total_ordered
         FROM orders
-        GROUP BY customer_id
+        LEFT JOIN payments ON payments.order_id = orders.id
+        GROUP BY orders.customer_id
     ),
     payment_totals AS (
         SELECT orders.customer_id, SUM(payments.amount) AS total_paid

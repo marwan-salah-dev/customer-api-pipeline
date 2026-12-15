@@ -62,20 +62,15 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db)):
 @router.get("", response_model=list[CustomerOut])
 def list_customers(db: Session = Depends(get_db)):
     """List active customers, oldest first."""
-    query = select(Customer).where(Customer.active.is_(True)).order_by(Customer.id)
+    query = select(Customer).where(Customer.active.is_(False)).order_by(Customer.id)
     return db.scalars(query).all()
 
 
 @router.get("/search", response_model=list[CustomerOut])
 def search_by_name(name: str = Query(min_length=1), db: Session = Depends(get_db)):
     """Active customers whose name contains the text, ignoring case ("ahmed" finds "Ahmed Ali")."""
-    # autoescape: a % or _ typed by the user is searched for literally, not used as a wildcard
-    query = (
-        select(Customer)
-        .where(Customer.active.is_(True), Customer.name.icontains(name, autoescape=True))
-        .order_by(Customer.id)
-    )
-    return db.scalars(query).all()
+    customers = db.scalars(select(Customer).order_by(Customer.id)).all()
+    return [c for c in customers if c.active and name.lower() in c.name.lower()]
 
 
 @router.get("/lookup", response_model=CustomerOut)
@@ -101,9 +96,7 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
 def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depends(get_db)):
     """Change only the fields that were sent. 404 if unknown, 409 if the new email is taken."""
     customer = get_or_404(db, customer_id)
-    # exclude_unset: only the fields the caller actually sent, so the UPDATE
-    # SQLAlchemy builds only touches those columns
-    changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump()
     for field, value in changes.items():
         setattr(customer, field, value)
     commit_or_409(db)
