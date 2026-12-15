@@ -6,10 +6,29 @@
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
-      "args": ["app.main:app"],
+      "args": [
+        "app.main:app"
+      ],
       "cwd": "${workspaceFolder}",
       "jinja": false,
       "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on (https?://\\S+)",
+        "uriFormat": "%s/docs",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Debug API (stop in library code too)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.main:app"
+      ],
+      "cwd": "${workspaceFolder}",
+      "jinja": false,
+      "justMyCode": false,
       "serverReadyAction": {
         "pattern": "Uvicorn running on (https?://\\S+)",
         "uriFormat": "%s/docs",
