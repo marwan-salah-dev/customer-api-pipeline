@@ -9,7 +9,12 @@
       "args": ["app.main:app"],
       "cwd": "${workspaceFolder}",
       "jinja": false,
-      "justMyCode": true
+      "justMyCode": true,
+      "serverReadyAction": {
+        "pattern": "Uvicorn running on (https?://\\S+)",
+        "uriFormat": "%s/docs",
+        "action": "openExternally"
+      }
     }
   ]
 }
