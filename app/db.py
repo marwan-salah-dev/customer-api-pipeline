@@ -1,15 +1,20 @@
 """Database setup: the engine, sessions and the base class for the ORM models.
 
-The connection string still comes from the DATABASE_URL environment variable, so
-the same code runs on a laptop, in CI and in each Azure environment with no
-secret in the repo.
+The connection string comes from DATABASE_URL. On a laptop it can sit in a local
+.env file (git-ignored, copy .env.example); in CI and Azure it's a real environment
+variable. A real environment variable always wins over .env, so CI and Azure
+behave exactly as before and no secret is in the repo.
 """
 
 import os
 from functools import lru_cache
 
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+# Reads .env from the repo root if there is one; does nothing in CI and Azure
+load_dotenv()
 
 
 class Base(DeclarativeBase):
