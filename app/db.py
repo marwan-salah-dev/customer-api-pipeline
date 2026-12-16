@@ -11,7 +11,7 @@ from functools import lru_cache
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 # Reads .env from the repo root if there is one; does nothing in CI and Azure
 load_dotenv()

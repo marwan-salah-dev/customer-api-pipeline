@@ -62,7 +62,7 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db)):
 @router.get("", response_model=list[CustomerOut])
 def list_customers(db: Session = Depends(get_db)):
     """List active customers, oldest first."""
-    query = select(Customer).where(Customer.active.is_(False)).order_by(Customer.id)
+    query = select(Customer).where(Customer.active.is_(True)).order_by(Customer.id)
     return db.scalars(query).all()
 
 
@@ -74,10 +74,14 @@ def search_by_name(name: str = Query(min_length=1), db: Session = Depends(get_db
 
 
 @router.get("/lookup", response_model=CustomerOut)
-def lookup(id: int | None = None, email: str | None = None, db: Session = Depends(get_db)):
+def lookup(
+    id: int | None = None, email: str | None = None, db: Session = Depends(get_db)
+):
     """Find one customer by id or by email. Send exactly one of the two."""
     if (id is None) == (email is None):
-        raise HTTPException(status_code=422, detail="Send either id or email, not both or neither")
+        raise HTTPException(
+            status_code=422, detail="Send either id or email, not both or neither"
+        )
     if id is not None:
         return get_or_404(db, id)
     customer = db.scalars(select(Customer).where(Customer.email == email)).first()
@@ -93,7 +97,9 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{customer_id}", response_model=CustomerOut)
-def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depends(get_db)):
+def update_customer(
+    customer_id: int, body: CustomerUpdate, db: Session = Depends(get_db)
+):
     """Change only the fields that were sent. 404 if unknown, 409 if the new email is taken."""
     customer = get_or_404(db, customer_id)
     changes = body.model_dump()
