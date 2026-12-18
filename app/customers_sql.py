@@ -112,6 +112,7 @@ def set_active(db: Session, customer_id: int, active: bool):
         RETURNING {COLUMNS}
     """
     row = db.execute(text(sql), {"active": active, "id": customer_id}).first()
+    db.commit()
     return one_or_404(row)
 
 
