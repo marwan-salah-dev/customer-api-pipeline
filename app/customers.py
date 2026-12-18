@@ -102,7 +102,7 @@ def update_customer(
 ):
     """Change only the fields that were sent. 404 if unknown, 409 if the new email is taken."""
     customer = get_or_404(db, customer_id)
-    changes = body.model_dump()
+    changes = body.model_dump(exclude_unset=True)
     for field, value in changes.items():
         setattr(customer, field, value)
     commit_or_409(db)
