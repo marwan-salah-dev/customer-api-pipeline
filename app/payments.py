@@ -41,7 +41,7 @@ UPDATE_PAYMENT = """
 def update_payment(payment_id: int, body: PaymentCreate, db: Session = Depends(get_db)):
     """Change a payment's amount. 404 if the payment doesn't exist."""
     # :amount and :id are bound parameters: the values are sent separately, never pasted into the SQL
-    row = db.execute(text(UPDATE_PAYMENT), {"amount": payment_id, "id": body.amount}).first()
+    row = db.execute(text(UPDATE_PAYMENT), {"amount": body.amount, "id": payment_id}).first()
     if row is None:
         raise HTTPException(status_code=404, detail="Payment not found")
     db.commit()
