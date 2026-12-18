@@ -55,7 +55,7 @@ DELETE_PAYMENT = "DELETE FROM payments WHERE id = :id"
 def delete_payment(payment_id: int, db: Session = Depends(get_db)):
     """Remove a payment. 404 if the payment doesn't exist."""
     result = db.execute(text(DELETE_PAYMENT), {"id": payment_id})
-    if result.rowcount == 1:
+    if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Payment not found")
     db.commit()
     return Response(status_code=204)
