@@ -42,7 +42,7 @@ SQL = {
     # only customers that have orders, and only orders that have a customer
     JoinKind.inner: f"SELECT {COLUMNS} FROM customers INNER JOIN orders ON orders.customer_id = customers.id {ORDER}",
     # every customer; product and amount are NULL for a customer with no orders
-    JoinKind.left: f"SELECT {COLUMNS} FROM customers RIGHT JOIN orders ON orders.customer_id = customers.id {ORDER}",
+    JoinKind.left: f"SELECT {COLUMNS} FROM customers LEFT JOIN orders ON orders.customer_id = customers.id {ORDER}",
     # every order; customer would be NULL for an order with no customer
     JoinKind.right: f"SELECT {COLUMNS} FROM customers RIGHT JOIN orders ON orders.customer_id = customers.id {ORDER}",
     # every customer and every order, matched where possible
