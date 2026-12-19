@@ -47,3 +47,64 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 
 CREATE INDEX IF NOT EXISTS ix_payments_order_id ON payments (order_id);
+
+-- View: each customer's balance (what they ordered, paid and still owe), for every store.
+-- A view stores the query, not the data: every SELECT from it runs this on the current tables.
+-- Orders and payments are added up separately (the two WITH parts) so nothing is counted twice.
+-- Callers filter by store: SELECT * FROM customer_balances WHERE store_id = 1
+CREATE OR REPLACE VIEW customer_balances AS
+WITH order_totals AS (
+    SELECT orders.customer_id, COUNT(*) AS order_count, SUM(orders.amount) AS total_ordered
+    FROM orders
+    GROUP BY orders.customer_id
+),
+payment_totals AS (
+    SELECT orders.customer_id, SUM(payments.amount) AS total_paid
+    FROM payments
+    INNER JOIN orders ON orders.id = payments.order_id
+    GROUP BY orders.customer_id
+)
+SELECT customers.store_id,
+       customers.id AS customer_id,
+       customers.name,
+       COALESCE(order_totals.order_count, 0) AS order_count,
+       COALESCE(order_totals.total_ordered, 0) AS total_ordered,
+       COALESCE(payment_totals.total_paid, 0) AS total_paid,
+       COALESCE(order_totals.total_ordered, 0) - COALESCE(payment_totals.total_paid, 0) AS balance
+FROM customers
+LEFT JOIN order_totals ON order_totals.customer_id = customers.id
+LEFT JOIN payment_totals ON payment_totals.customer_id = customers.id;
+
+-- Stored function: add a payment with the business rules inside the database, so every app
+-- that writes payments gets the same checks, even one that doesn't go through the API.
+-- Called with: SELECT * FROM add_payment(store_id, order_id, amount)
+-- Errors: P0002 (no_data_found) = order unknown or another store's; 23514 (check_violation) = pays too much.
+CREATE OR REPLACE FUNCTION add_payment(p_store_id INTEGER, p_order_id INTEGER, p_amount NUMERIC)
+RETURNS payments
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_order_amount NUMERIC;
+    v_paid         NUMERIC;
+    v_payment      payments;
+BEGIN
+    -- this store's order, locked until the transaction ends so two payments can't both pass
+    SELECT orders.amount INTO v_order_amount
+    FROM orders
+    JOIN customers ON customers.id = orders.customer_id
+    WHERE orders.id = p_order_id AND customers.store_id = p_store_id
+    FOR UPDATE OF orders;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Order not found' USING ERRCODE = 'no_data_found';
+    END IF;
+
+    SELECT COALESCE(SUM(amount), 0) INTO v_paid FROM payments WHERE order_id = p_order_id;
+    IF p_amount > v_order_amount - v_paid THEN
+        RAISE EXCEPTION 'Payment is more than the % still owed on this order', v_order_amount - v_paid
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    INSERT INTO payments (order_id, amount) VALUES (p_order_id, p_amount)
+    RETURNING * INTO v_payment;
+    RETURN v_payment;
+END
+$$;

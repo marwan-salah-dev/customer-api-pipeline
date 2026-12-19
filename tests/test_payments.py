@@ -51,6 +51,25 @@ def test_paying_more_than_is_owed_is_409():
     assert "40" in response.json()["detail"]
 
 
+def test_payment_through_db_function():
+    order = new_order()   # 100
+    response = client.post(f"/sql/orders/{order['id']}/payments", json={"amount": 60})
+    assert response.status_code == 201
+    assert response.json()["amount"] == "60.00"
+
+
+def test_db_function_refuses_overpaying():
+    order = new_order()   # 100
+    pay(order["id"], 60)
+    response = client.post(f"/sql/orders/{order['id']}/payments", json={"amount": 50})
+    assert response.status_code == 409
+    assert "40" in response.json()["detail"]
+
+
+def test_db_function_unknown_order_is_404():
+    assert client.post("/sql/orders/999/payments", json={"amount": 10}).status_code == 404
+
+
 def test_update_payment():
     payment = pay(new_order()["id"], 40).json()
     response = client.patch(f"/payments/{payment['id']}", json={"amount": "55.50"})

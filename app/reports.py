@@ -16,33 +16,13 @@ from app.schemas import CustomerBalance
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
-# Orders and payments are added up separately first (the two WITH parts), then each
-# total is joined to customers. Each part has at most one row per customer, so
-# nothing can be counted twice. LEFT JOIN keeps customers with no orders or payments,
-# and COALESCE turns their NULL totals into 0.
+# The balance query itself lives in the database as the view customer_balances (db/schema.sql),
+# so the API, Power BI or any other app all read the same numbers. Here we only pick this store's rows.
 BALANCES = """
-    WITH order_totals AS (
-        SELECT orders.customer_id, COUNT(*) AS order_count, SUM(orders.amount) AS total_ordered
-        FROM orders
-        GROUP BY orders.customer_id
-    ),
-    payment_totals AS (
-        SELECT orders.customer_id, SUM(payments.amount) AS total_paid
-        FROM payments
-        INNER JOIN orders ON orders.id = payments.order_id
-        GROUP BY orders.customer_id
-    )
-    SELECT customers.id AS customer_id,
-           customers.name,
-           COALESCE(order_totals.order_count, 0) AS order_count,
-           COALESCE(order_totals.total_ordered, 0) AS total_ordered,
-           COALESCE(payment_totals.total_paid, 0) AS total_paid,
-           COALESCE(order_totals.total_ordered, 0) - COALESCE(payment_totals.total_paid, 0) AS balance
-    FROM customers
-    LEFT JOIN order_totals ON order_totals.customer_id = customers.id
-    LEFT JOIN payment_totals ON payment_totals.customer_id = customers.id
-    WHERE customers.store_id = :store_id
-    ORDER BY customers.id
+    SELECT customer_id, name, order_count, total_ordered, total_paid, balance
+    FROM customer_balances
+    WHERE store_id = :store_id
+    ORDER BY customer_id
 """
 
 # The bad join, kept only to show the mistake (tests/test_reports.py runs it).

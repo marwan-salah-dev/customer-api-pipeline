@@ -2,6 +2,7 @@
 
 Routes:
     POST   /orders/{id}/payments   add a payment to an order (404 if the order is unknown)
+    POST   /sql/orders/{id}/payments   the same, with the checks inside the database function add_payment
     PATCH  /payments/{id}          change a payment's amount  (plain SQL UPDATE)
     DELETE /payments/{id}          remove a payment           (plain SQL DELETE)
 
@@ -11,6 +12,7 @@ customer to a store. So every route checks that chain ends at the caller's store
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_store
@@ -49,6 +51,27 @@ def add_payment(order_id: int, body: PaymentCreate, db: Session = Depends(get_db
     db.commit()
     db.refresh(payment)
     return payment
+
+
+@router.post("/sql/orders/{order_id}/payments", status_code=201, response_model=PaymentOut)
+def add_payment_in_db(
+    order_id: int, body: PaymentCreate, db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+):
+    """Same rules as add_payment, but they run inside the database function add_payment (db/schema.sql)."""
+    params = {"store_id": store.id, "order_id": order_id, "amount": body.amount}
+    try:
+        row = db.execute(text("SELECT * FROM add_payment(:store_id, :order_id, :amount)"), params).first()
+    except DBAPIError as error:
+        db.rollback()
+        # the function signals what went wrong with an error code (SQLSTATE)
+        code = getattr(error.orig, "sqlstate", None)
+        if code == "P0002":
+            raise HTTPException(status_code=404, detail="Order not found")
+        if code == "23514":
+            raise HTTPException(status_code=409, detail=error.orig.diag.message_primary)
+        raise
+    db.commit()
+    return row._mapping
 
 
 # FROM in an UPDATE (USING in a DELETE) brings in orders and customers so the WHERE can walk

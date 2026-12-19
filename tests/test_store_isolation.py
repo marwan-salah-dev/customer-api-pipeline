@@ -65,6 +65,7 @@ def test_other_store_cannot_see_or_add_orders(dubai_data):
 def test_other_store_cannot_touch_payments(dubai_data):
     _, order, payment = dubai_data
     assert riyadh.post(f"/orders/{order['id']}/payments", json={"amount": 10}).status_code == 404
+    assert riyadh.post(f"/sql/orders/{order['id']}/payments", json={"amount": 10}).status_code == 404
     assert riyadh.patch(f"/payments/{payment['id']}", json={"amount": 1}).status_code == 404
     assert riyadh.delete(f"/payments/{payment['id']}").status_code == 404
     # Dubai's payment is still there with its amount
