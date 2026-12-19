@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from app.auth import hash_key
+from app import rate_limit
 from app.db import get_engine
 
 # Two test stores. The test files send DUBAI's key unless they test isolation.
@@ -30,4 +31,5 @@ def clean_table():
             text("INSERT INTO stores (name, api_key_hash) VALUES ('Dubai', :dubai), ('Riyadh', :riyadh)"),
             {"dubai": hash_key(DUBAI_KEY), "riyadh": hash_key(RIYADH_KEY)},
         )
+    rate_limit.counters.clear()   # every test starts with fresh rate-limit counters
     yield

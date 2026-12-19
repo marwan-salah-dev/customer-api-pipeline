@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Store
+from app.rate_limit import check_rate_limit
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
@@ -25,10 +26,11 @@ def hash_key(key: str) -> str:
 def get_current_store(
     key: str | None = Security(api_key_header), db: Session = Depends(get_db)
 ) -> Store:
-    """The store that owns this key. 401 if the key is missing or unknown."""
+    """The store that owns this key. 401 if the key is missing or unknown, 429 if over the rate limit."""
     if key is None:
         raise HTTPException(status_code=401, detail="Missing API key")
     store = db.scalar(select(Store).where(Store.api_key_hash == hash_key(key)))
     if store is None:
         raise HTTPException(status_code=401, detail="Invalid API key")
+    check_rate_limit(store.id)   # 429 if this store has used up its requests for this minute
     return store
