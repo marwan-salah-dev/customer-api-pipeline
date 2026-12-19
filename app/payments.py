@@ -7,7 +7,7 @@ Routes:
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -19,9 +19,15 @@ router = APIRouter(tags=["payments"])
 
 @router.post("/orders/{order_id}/payments", status_code=201, response_model=PaymentOut)
 def add_payment(order_id: int, body: PaymentCreate, db: Session = Depends(get_db)):
-    """Add a payment to an order. 404 if the order doesn't exist."""
-    if db.get(Order, order_id) is None:
+    """Add a payment to an order. 404 if the order doesn't exist, 409 if it would pay more than is owed."""
+    # with_for_update locks the order row until commit, so two payments at the same time can't both pass the check
+    order = db.get(Order, order_id, with_for_update=True)
+    if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
+    paid = db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(Payment.order_id == order_id))
+    remaining = order.amount - paid
+    if body.amount > remaining:
+        raise HTTPException(status_code=409, detail=f"Payment is more than the {remaining} still owed on this order")
     payment = Payment(order_id=order_id, **body.model_dump())
     db.add(payment)
     db.commit()

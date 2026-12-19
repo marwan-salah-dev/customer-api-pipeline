@@ -32,6 +32,25 @@ def test_negative_payment_is_rejected():
     assert pay(order["id"], -5).status_code == 422
 
 
+def test_zero_payment_is_rejected():
+    order = new_order()
+    assert pay(order["id"], 0).status_code == 422
+
+
+def test_paying_exactly_what_is_left_is_allowed():
+    order = new_order()   # 100
+    pay(order["id"], 60)
+    assert pay(order["id"], 40).status_code == 201
+
+
+def test_paying_more_than_is_owed_is_409():
+    order = new_order()   # 100
+    pay(order["id"], 60)
+    response = pay(order["id"], 50)
+    assert response.status_code == 409
+    assert "40" in response.json()["detail"]
+
+
 def test_update_payment():
     payment = pay(new_order()["id"], 40).json()
     response = client.patch(f"/payments/{payment['id']}", json={"amount": "55.50"})
