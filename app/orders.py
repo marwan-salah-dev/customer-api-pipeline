@@ -9,18 +9,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
 
+from app.auth import get_current_store
 from app.customers import get_or_404
 from app.db import get_db
-from app.models import Customer, Order
+from app.models import Customer, Order, Store
 from app.schemas import CustomerWithOrders, OrderCreate, OrderOut
 
 router = APIRouter(prefix="/customers/{customer_id}/orders", tags=["orders"])
 
 
 @router.post("", status_code=201, response_model=OrderOut)
-def add_order(customer_id: int, body: OrderCreate, db: Session = Depends(get_db)):
-    """Add an order for this customer. 404 if the customer doesn't exist."""
-    get_or_404(db, customer_id)  # clean 404 instead of a foreign key error (500)
+def add_order(
+    customer_id: int, body: OrderCreate, db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+):
+    """Add an order for this customer. 404 if the customer doesn't exist or is another store's."""
+    get_or_404(db, customer_id, store)  # clean 404 instead of a foreign key error (500)
     order = Order(customer_id=customer_id, **body.model_dump())
     db.add(order)
     db.commit()
@@ -29,7 +32,7 @@ def add_order(customer_id: int, body: OrderCreate, db: Session = Depends(get_db)
 
 
 @router.get("", response_model=CustomerWithOrders)
-def customer_with_orders(customer_id: int, db: Session = Depends(get_db)):
+def customer_with_orders(customer_id: int, db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
     """The customer and all their orders, oldest order first. 404 if unknown."""
     # LEFT JOIN, not INNER: a customer with no orders still comes back, with orders = []
     # contains_eager: fill customer.orders from this join's rows, so no second query runs
@@ -37,7 +40,7 @@ def customer_with_orders(customer_id: int, db: Session = Depends(get_db)):
         select(Customer)
         .outerjoin(Customer.orders)
         .options(contains_eager(Customer.orders))
-        .where(Customer.id == customer_id)
+        .where(Customer.id == customer_id, Customer.store_id == store.id)
         .order_by(Order.id)
     )
     # unique(): the join gives one row per order, all for the same customer; this merges them into one

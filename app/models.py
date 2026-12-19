@@ -20,13 +20,24 @@ PHONE_MAX = 20    # international numbers are at most 15 digits, plus "+" and sp
 PRODUCT_MAX = 100
 
 
+class Store(Base):
+    __tablename__ = "stores"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    name: Mapped[str] = mapped_column(String(NAME_MAX), nullable=False, unique=True)
+    # SHA-256 of the store's API key (64 hex characters); the key itself is never stored
+    api_key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+
+
 class Customer(Base):
     __tablename__ = "customers"
 
     # Identity(always=True): the database generates the id (1, 2, 3...), we never send it
     id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    # ForeignKey: the store that owns this customer; every query filters on it
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), nullable=False)
     name: Mapped[str] = mapped_column(String(NAME_MAX), nullable=False)
-    email: Mapped[str] = mapped_column(String(EMAIL_MAX), nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(String(EMAIL_MAX), nullable=False)  # unique per store, see schema.sql
     phone: Mapped[str | None] = mapped_column(String(PHONE_MAX))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     created_at: Mapped[datetime] = mapped_column(

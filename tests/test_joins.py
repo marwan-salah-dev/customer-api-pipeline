@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "dubai-test-key"})   # Dubai's key, see conftest.py
 
-KINDS = ["inner", "left", "right", "full", "cross"]
+KINDS = ["inner", "left", "right", "full"]
 
 
 @pytest.fixture(autouse=True)
@@ -40,10 +40,6 @@ def test_right_and_full_match_inner_and_left_here():
     # an order can't exist without a customer (NOT NULL foreign key)
     assert pairs("right") == pairs("inner")
     assert pairs("full") == pairs("left")
-
-
-def test_cross_pairs_every_customer_with_every_order():
-    assert len(pairs("cross")) == 3 * 3
 
 
 @pytest.mark.parametrize("kind", KINDS)

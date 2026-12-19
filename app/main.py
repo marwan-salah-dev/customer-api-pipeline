@@ -1,6 +1,7 @@
 """Customer API: creates the app and wires the pieces together.
 
     app/main.py       the app, the root address and /health
+    app/auth.py       who is calling: X-API-Key header -> store (401 if missing or unknown)
     app/customers.py  the customer endpoints (ORM version)
     app/customers_sql.py  the same endpoints written as plain SQL, under /sql/customers
     app/orders.py     the order endpoints (an order belongs to a customer)

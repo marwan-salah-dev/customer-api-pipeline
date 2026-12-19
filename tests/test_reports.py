@@ -13,7 +13,7 @@ from app.db import get_engine
 from app.main import app
 from app.reports import BALANCES_WRONG
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "dubai-test-key"})   # Dubai's key, see conftest.py
 
 
 @pytest.fixture(autouse=True)

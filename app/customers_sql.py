@@ -6,6 +6,8 @@ against both versions.
 
 Every value goes in as a bound parameter (:name), never pasted into the SQL string,
 so a value like "'; DROP TABLE customers; --" is only ever treated as text.
+
+Every query also has store_id = :store_id, with the store taken from the API key (app/auth.py).
 """
 
 import psycopg
@@ -14,7 +16,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import get_current_store
 from app.db import get_db
+from app.models import Store
 from app.schemas import CustomerCreate, CustomerOut, CustomerUpdate
 
 router = APIRouter(prefix="/sql/customers", tags=["customers (SQL version)"])
@@ -42,53 +46,63 @@ def one_or_404(row):
 
 
 @router.post("", status_code=201, response_model=CustomerOut)
-def add_customer(body: CustomerCreate, db: Session = Depends(get_db)):
+def add_customer(body: CustomerCreate, db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
     sql = f"""
-        INSERT INTO customers (name, email, phone)
-        VALUES (:name, :email, :phone)
+        INSERT INTO customers (store_id, name, email, phone)
+        VALUES (:store_id, :name, :email, :phone)
         RETURNING {COLUMNS}
     """
-    return run_or_409(db, sql, body.model_dump())._mapping
+    return run_or_409(db, sql, {**body.model_dump(), "store_id": store.id})._mapping
 
 
 @router.get("", response_model=list[CustomerOut])
-def list_customers(db: Session = Depends(get_db)):
-    sql = f"SELECT {COLUMNS} FROM customers WHERE active = true ORDER BY id"
-    return [row._mapping for row in db.execute(text(sql))]
+def list_customers(db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
+    sql = f"SELECT {COLUMNS} FROM customers WHERE store_id = :store_id AND active = true ORDER BY id"
+    return [row._mapping for row in db.execute(text(sql), {"store_id": store.id})]
 
 
 @router.get("/search", response_model=list[CustomerOut])
-def search_by_name(name: str = Query(min_length=1), db: Session = Depends(get_db)):
+def search_by_name(
+    name: str = Query(min_length=1), db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+):
     # Same as autoescape in the ORM version: a % or _ typed by the user is searched for
     # literally. / is the escape character, so it is escaped first.
     escaped = name.replace("/", "//").replace("%", "/%").replace("_", "/_")
     sql = f"""
         SELECT {COLUMNS} FROM customers
-        WHERE active = true AND name ILIKE '%' || :name || '%' ESCAPE '/'
+        WHERE store_id = :store_id AND active = true AND name ILIKE '%' || :name || '%' ESCAPE '/'
         ORDER BY id
     """
-    return [row._mapping for row in db.execute(text(sql), {"name": escaped})]
+    params = {"name": escaped, "store_id": store.id}
+    return [row._mapping for row in db.execute(text(sql), params)]
 
 
 @router.get("/lookup", response_model=CustomerOut)
-def lookup(id: int | None = None, email: str | None = None, db: Session = Depends(get_db)):
+def lookup(
+    id: int | None = None,
+    email: str | None = None,
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_current_store),
+):
     if (id is None) == (email is None):
         raise HTTPException(status_code=422, detail="Send either id or email, not both or neither")
     if id is not None:
-        sql, params = f"SELECT {COLUMNS} FROM customers WHERE id = :id", {"id": id}
+        sql, params = f"SELECT {COLUMNS} FROM customers WHERE id = :id AND store_id = :store_id", {"id": id}
     else:
-        sql, params = f"SELECT {COLUMNS} FROM customers WHERE email = :email", {"email": email}
-    return one_or_404(db.execute(text(sql), params).first())
+        sql, params = f"SELECT {COLUMNS} FROM customers WHERE email = :email AND store_id = :store_id", {"email": email}
+    return one_or_404(db.execute(text(sql), {**params, "store_id": store.id}).first())
 
 
 @router.get("/{customer_id}", response_model=CustomerOut)
-def get_customer(customer_id: int, db: Session = Depends(get_db)):
-    sql = f"SELECT {COLUMNS} FROM customers WHERE id = :id"
-    return one_or_404(db.execute(text(sql), {"id": customer_id}).first())
+def get_customer(customer_id: int, db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
+    sql = f"SELECT {COLUMNS} FROM customers WHERE id = :id AND store_id = :store_id"
+    return one_or_404(db.execute(text(sql), {"id": customer_id, "store_id": store.id}).first())
 
 
 @router.patch("/{customer_id}", response_model=CustomerOut)
-def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depends(get_db)):
+def update_customer(
+    customer_id: int, body: CustomerUpdate, db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+):
     changes = body.model_dump(exclude_unset=True)
     # The column names come from CustomerUpdate's fields (name, email, phone), never from
     # the caller, so building the SET list from them is safe. The values stay bound parameters.
@@ -98,29 +112,30 @@ def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depend
     sql = f"""
         UPDATE customers
         SET {set_list}updated_at = now()
-        WHERE id = :id
+        WHERE id = :id AND store_id = :store_id
         RETURNING {COLUMNS}
     """
-    return one_or_404(run_or_409(db, sql, {**changes, "id": customer_id}))
+    return one_or_404(run_or_409(db, sql, {**changes, "id": customer_id, "store_id": store.id}))
 
 
-def set_active(db: Session, customer_id: int, active: bool):
+def set_active(db: Session, customer_id: int, store: Store, active: bool):
     sql = f"""
         UPDATE customers
         SET active = :active, updated_at = now()
-        WHERE id = :id
+        WHERE id = :id AND store_id = :store_id
         RETURNING {COLUMNS}
     """
-    row = db.execute(text(sql), {"active": active, "id": customer_id}).first()
+    params = {"active": active, "id": customer_id, "store_id": store.id}
+    row = db.execute(text(sql), params).first()
     db.commit()
     return one_or_404(row)
 
 
 @router.post("/{customer_id}/deactivate", response_model=CustomerOut)
-def deactivate_customer(customer_id: int, db: Session = Depends(get_db)):
-    return set_active(db, customer_id, False)
+def deactivate_customer(customer_id: int, db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
+    return set_active(db, customer_id, store, False)
 
 
 @router.post("/{customer_id}/activate", response_model=CustomerOut)
-def activate_customer(customer_id: int, db: Session = Depends(get_db)):
-    return set_active(db, customer_id, True)
+def activate_customer(customer_id: int, db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
+    return set_active(db, customer_id, store, True)
