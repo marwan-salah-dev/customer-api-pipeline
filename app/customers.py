@@ -71,7 +71,7 @@ def search_by_name(name: str = Query(min_length=1), db: Session = Depends(get_db
     """Active customers whose name contains the text, ignoring case ("ahmed" finds "Ahmed Ali")."""
     query = (
         select(Customer)
-        .where(Customer.active.is_(True), Customer.name.ilike(f"%{name}%"))
+        .where(Customer.active.is_(True), Customer.name.icontains(name, autoescape=True))
         .order_by(Customer.id)
     )
     return db.scalars(query).all()
