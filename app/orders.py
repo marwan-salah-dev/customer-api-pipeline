@@ -3,6 +3,7 @@
 Routes:
     POST /customers/{id}/orders   add an order for the customer (404 if the customer is unknown)
     GET  /customers/{id}/orders   the customer with all their orders, in one LEFT JOIN query
+    POST /orders                  the same as the first route, with customer_id in the JSON body
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -13,9 +14,10 @@ from app.auth import get_current_store
 from app.customers import get_or_404
 from app.db import get_db
 from app.models import Customer, Order, Store
-from app.schemas import CustomerWithOrders, OrderCreate, OrderOut
+from app.schemas import CustomerWithOrders, OrderCreate, OrderCreateWithCustomer, OrderOut
 
 router = APIRouter(prefix="/customers/{customer_id}/orders", tags=["orders"])
+body_router = APIRouter(prefix="/orders", tags=["orders"])   # same orders, customer_id in the body
 
 
 @router.post("", status_code=201, response_model=OrderOut)
@@ -48,3 +50,16 @@ def customer_with_orders(customer_id: int, db: Session = Depends(get_db), store:
     if customer is None:
         raise HTTPException(status_code=404, detail="Customer not found")
     return customer
+
+
+@body_router.post("", status_code=201, response_model=OrderOut)
+def add_order_from_body(
+    body: OrderCreateWithCustomer, db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+):
+    """Add an order, with customer_id in the JSON body. 404 if the customer isn't this store's."""
+    get_or_404(db, body.customer_id, store)  # same store check as the URL version
+    order = Order(**body.model_dump())
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return order

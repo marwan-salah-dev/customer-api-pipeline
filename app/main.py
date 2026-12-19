@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.customers import router as customers_router
 from app.customers_sql import router as customers_sql_router
 from app.joins import router as joins_router
+from app.orders import body_router as orders_body_router
 from app.orders import router as orders_router
 from app.payments import router as payments_router
 from app.reports import router as reports_router
@@ -33,6 +34,7 @@ app = FastAPI(title="Customer API")
 app.include_router(customers_router)
 app.include_router(customers_sql_router)
 app.include_router(orders_router)
+app.include_router(orders_body_router)
 app.include_router(joins_router)
 app.include_router(payments_router)
 app.include_router(reports_router)

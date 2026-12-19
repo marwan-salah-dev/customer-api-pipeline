@@ -59,6 +59,12 @@ class OrderCreate(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
 
 
+class OrderCreateWithCustomer(OrderCreate):
+    """Body for POST /orders: the same fields, plus the customer in the body instead of the URL."""
+
+    customer_id: int
+
+
 class OrderOut(BaseModel):
     """What the API sends back for an order."""
 

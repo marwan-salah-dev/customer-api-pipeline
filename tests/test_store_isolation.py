@@ -60,6 +60,8 @@ def test_other_store_cannot_see_or_add_orders(dubai_data):
     assert riyadh.get(f"/customers/{customer['id']}/orders").status_code == 404
     response = riyadh.post(f"/customers/{customer['id']}/orders", json={"product": "Box", "amount": 10})
     assert response.status_code == 404
+    body = {"customer_id": customer["id"], "product": "Box", "amount": 10}
+    assert riyadh.post("/orders", json=body).status_code == 404
 
 
 def test_other_store_cannot_touch_payments(dubai_data):

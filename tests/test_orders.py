@@ -73,3 +73,20 @@ def test_orders_are_not_mixed_between_customers():
     add_order(sara["id"], "Container", 50)
     orders = client.get(f"/customers/{sara['id']}/orders").json()["orders"]
     assert [order["product"] for order in orders] == ["Container"]
+
+
+# customer_id in the body (POST /orders)
+
+def test_add_order_with_customer_in_body():
+    customer = add_customer("Ali Hassan", "ali@example.com")
+    response = client.post("/orders", json={"customer_id": customer["id"], "product": "Pallet", "amount": 100})
+    assert response.status_code == 201
+    assert response.json()["customer_id"] == customer["id"]
+
+
+def test_order_in_body_needs_customer_id():
+    assert client.post("/orders", json={"product": "Pallet", "amount": 100}).status_code == 422
+
+
+def test_order_in_body_for_unknown_customer_is_404():
+    assert client.post("/orders", json={"customer_id": 999, "product": "Pallet", "amount": 100}).status_code == 404
