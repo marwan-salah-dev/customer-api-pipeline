@@ -69,8 +69,12 @@ def list_customers(db: Session = Depends(get_db)):
 @router.get("/search", response_model=list[CustomerOut])
 def search_by_name(name: str = Query(min_length=1), db: Session = Depends(get_db)):
     """Active customers whose name contains the text, ignoring case ("ahmed" finds "Ahmed Ali")."""
-    customers = db.scalars(select(Customer).order_by(Customer.id)).all()
-    return [c for c in customers if c.active and name.lower() in c.name.lower()]
+    query = (
+        select(Customer)
+        .where(Customer.active.is_(True), Customer.name.ilike(f"%{name}%"))
+        .order_by(Customer.id)
+    )
+    return db.scalars(query).all()
 
 
 @router.get("/lookup", response_model=CustomerOut)
