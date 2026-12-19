@@ -56,14 +56,28 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db), store: Sto
 
 
 @router.get("", response_model=list[CustomerOut])
-def list_customers(db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
-    sql = f"SELECT {COLUMNS} FROM customers WHERE store_id = :store_id AND active = true ORDER BY id"
-    return [row._mapping for row in db.execute(text(sql), {"store_id": store.id})]
+def list_customers(
+    limit: int = Query(50, ge=1, le=200),   # page size: default 50, max 200 so paging can't be switched off
+    offset: int = Query(0, ge=0),           # how many rows to skip: 0 = first page
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_current_store),
+):
+    sql = f"""
+        SELECT {COLUMNS} FROM customers WHERE store_id = :store_id AND active = true
+        ORDER BY id
+        LIMIT :limit OFFSET :offset
+    """
+    params = {"store_id": store.id, "limit": limit, "offset": offset}
+    return [row._mapping for row in db.execute(text(sql), params)]
 
 
 @router.get("/search", response_model=list[CustomerOut])
 def search_by_name(
-    name: str = Query(min_length=1), db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+    name: str = Query(min_length=1),
+    limit: int = Query(50, ge=1, le=200),   # page size: default 50, max 200 so paging can't be switched off
+    offset: int = Query(0, ge=0),           # how many rows to skip: 0 = first page
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_current_store),
 ):
     # Same as autoescape in the ORM version: a % or _ typed by the user is searched for
     # literally. / is the escape character, so it is escaped first.
@@ -72,8 +86,9 @@ def search_by_name(
         SELECT {COLUMNS} FROM customers
         WHERE store_id = :store_id AND active = true AND name ILIKE '%' || :name || '%' ESCAPE '/'
         ORDER BY id
+        LIMIT :limit OFFSET :offset
     """
-    params = {"name": escaped, "store_id": store.id}
+    params = {"name": escaped, "store_id": store.id, "limit": limit, "offset": offset}
     return [row._mapping for row in db.execute(text(sql), params)]
 
 

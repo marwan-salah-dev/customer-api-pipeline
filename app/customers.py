@@ -2,7 +2,7 @@
 
 Routes:
     POST  /customers                    add a customer (409 if the email is used)
-    GET   /customers                    list active customers
+    GET   /customers                    list active customers (paged: ?limit=50&offset=0)
     GET   /customers/search?name=...    active customers whose name contains the text
     GET   /customers/lookup?id=... or ?email=...   one customer by id or by email
     GET   /customers/{id}               one customer by id
@@ -66,19 +66,30 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db), store: Sto
 
 
 @router.get("", response_model=list[CustomerOut])
-def list_customers(db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
-    """List this store's active customers, oldest first."""
+def list_customers(
+    limit: int = Query(50, ge=1, le=200),   # page size: default 50, max 200 so paging can't be switched off
+    offset: int = Query(0, ge=0),           # how many rows to skip: 0 = first page
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_current_store),
+):
+    """This store's active customers, oldest first, one page at a time."""
     query = (
         select(Customer)
         .where(Customer.store_id == store.id, Customer.active.is_(True))
-        .order_by(Customer.id)
+        .order_by(Customer.id)  # a fixed order, otherwise pages could overlap or miss rows
+        .limit(limit)
+        .offset(offset)
     )
     return db.scalars(query).all()
 
 
 @router.get("/search", response_model=list[CustomerOut])
 def search_by_name(
-    name: str = Query(min_length=1), db: Session = Depends(get_db), store: Store = Depends(get_current_store)
+    name: str = Query(min_length=1),
+    limit: int = Query(50, ge=1, le=200),   # page size: default 50, max 200 so paging can't be switched off
+    offset: int = Query(0, ge=0),           # how many rows to skip: 0 = first page
+    db: Session = Depends(get_db),
+    store: Store = Depends(get_current_store),
 ):
     """Active customers whose name contains the text, ignoring case ("ahmed" finds "Ahmed Ali")."""
     query = (
@@ -89,6 +100,8 @@ def search_by_name(
             Customer.name.icontains(name, autoescape=True),
         )
         .order_by(Customer.id)
+        .limit(limit)
+        .offset(offset)
     )
     return db.scalars(query).all()
 

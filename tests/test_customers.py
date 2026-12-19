@@ -84,6 +84,40 @@ def test_list_customers():
     assert response.json()[0]["email"] == "ali@example.com"
 
 
+def add_five():
+    for i in range(1, 6):
+        add(f"Customer {i}", f"c{i}@example.com")
+
+
+def test_list_is_paged():
+    add_five()
+    page1 = api.get("/customers", params={"limit": 2}).json()
+    page2 = api.get("/customers", params={"limit": 2, "offset": 2}).json()
+    last = api.get("/customers", params={"limit": 2, "offset": 4}).json()
+    assert [c["id"] for c in page1] == [1, 2]
+    assert [c["id"] for c in page2] == [3, 4]
+    assert [c["id"] for c in last] == [5]
+    assert api.get("/customers", params={"limit": 2, "offset": 6}).json() == []   # past the end
+
+
+def test_default_page_size_is_50():
+    for i in range(55):
+        add(f"Customer {i}", f"c{i}@example.com")
+    assert len(api.get("/customers").json()) == 50
+
+
+def test_page_size_has_a_maximum():
+    assert api.get("/customers", params={"limit": 500}).status_code == 422
+    assert api.get("/customers", params={"limit": 0}).status_code == 422
+    assert api.get("/customers", params={"offset": -1}).status_code == 422
+
+
+def test_search_is_paged():
+    add_five()
+    rows = api.get("/customers/search", params={"name": "customer", "limit": 2, "offset": 2}).json()
+    assert [c["id"] for c in rows] == [3, 4]
+
+
 def test_get_by_id():
     ali = add("Ali Hassan", "ali@example.com")
     response = api.get(f"/customers/{ali['id']}")
