@@ -5,12 +5,13 @@ Counters live in this process's memory: fine for one instance. With several inst
 (or to survive restarts) they would move to Redis, or Azure API Management would do this.
 """
 
+import os
 import threading
 import time
 
 from fastapi import HTTPException
 
-LIMIT = 60    # requests per store per window
+LIMIT = int(os.environ.get("RATE_LIMIT", "60"))   # requests per store per window; the load test raises it
 WINDOW = 60   # window length in seconds
 
 # store_id -> (window number, requests counted in that window)
