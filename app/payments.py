@@ -16,6 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_store
+from app.cache import clear_report
 from app.db import get_db
 from app.models import Customer, Order, Payment, Store
 from app.schemas import PaymentCreate, PaymentOut
@@ -49,6 +50,7 @@ def add_payment(order_id: int, body: PaymentCreate, db: Session = Depends(get_db
     payment = Payment(order_id=order_id, **body.model_dump())
     db.add(payment)
     db.commit()
+    clear_report(store.id)
     db.refresh(payment)
     return payment
 
@@ -71,6 +73,7 @@ def add_payment_in_db(
             raise HTTPException(status_code=409, detail=error.orig.diag.message_primary)
         raise
     db.commit()
+    clear_report(store.id)
     return row._mapping
 
 
@@ -96,6 +99,7 @@ def update_payment(payment_id: int, body: PaymentCreate, db: Session = Depends(g
     if row is None:
         raise HTTPException(status_code=404, detail="Payment not found")
     db.commit()
+    clear_report(store.id)
     return row._mapping
 
 
@@ -116,4 +120,5 @@ def delete_payment(payment_id: int, db: Session = Depends(get_db), store: Store 
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="Payment not found")
     db.commit()
+    clear_report(store.id)
     return Response(status_code=204)

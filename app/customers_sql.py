@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_store
+from app.cache import clear_report
 from app.db import get_db
 from app.models import Store
 from app.schemas import CustomerCreate, CustomerOut, CustomerUpdate
@@ -52,7 +53,9 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db), store: Sto
         VALUES (:store_id, :name, :email, :phone)
         RETURNING {COLUMNS}
     """
-    return run_or_409(db, sql, {**body.model_dump(), "store_id": store.id})._mapping
+    row = run_or_409(db, sql, {**body.model_dump(), "store_id": store.id})
+    clear_report(store.id)
+    return row._mapping
 
 
 @router.get("", response_model=list[CustomerOut])
@@ -130,7 +133,9 @@ def update_customer(
         WHERE id = :id AND store_id = :store_id
         RETURNING {COLUMNS}
     """
-    return one_or_404(run_or_409(db, sql, {**changes, "id": customer_id, "store_id": store.id}))
+    row = run_or_409(db, sql, {**changes, "id": customer_id, "store_id": store.id})
+    clear_report(store.id)
+    return one_or_404(row)
 
 
 def set_active(db: Session, customer_id: int, store: Store, active: bool):

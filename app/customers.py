@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_store
+from app.cache import clear_report
 from app.db import get_db
 from app.models import Customer, Store
 from app.schemas import CustomerCreate, CustomerOut, CustomerUpdate
@@ -61,6 +62,7 @@ def add_customer(body: CustomerCreate, db: Session = Depends(get_db), store: Sto
     customer = Customer(store_id=store.id, **body.model_dump())  # store from the key, never the body
     db.add(customer)
     commit_or_409(db)
+    clear_report(store.id)
     db.refresh(customer)  # reload to get the id and dates the database filled in
     return customer
 
@@ -143,6 +145,7 @@ def update_customer(
     for field, value in changes.items():
         setattr(customer, field, value)
     commit_or_409(db)
+    clear_report(store.id)
     db.refresh(customer)
     return customer
 

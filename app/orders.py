@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.auth import get_current_store
+from app.cache import clear_report
 from app.customers import get_or_404
 from app.db import get_db
 from app.models import Customer, Order, Store
@@ -29,6 +30,7 @@ def add_order(
     order = Order(customer_id=customer_id, **body.model_dump())
     db.add(order)
     db.commit()
+    clear_report(store.id)
     db.refresh(order)  # reload to get the id and created_at the database filled in
     return order
 
@@ -61,5 +63,6 @@ def add_order_from_body(
     order = Order(**body.model_dump())
     db.add(order)
     db.commit()
+    clear_report(store.id)
     db.refresh(order)
     return order

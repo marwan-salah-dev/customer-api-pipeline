@@ -8,6 +8,7 @@
     app/joins.py      one example of each join type, in the ORM and in plain SQL
     app/payments.py   the payment endpoints (a payment pays part of an order)
     app/reports.py    the balance report that joins customers, orders and payments
+    app/cache.py      keeps the balance report in memory for a short time
     app/schemas.py    request and response shapes (what callers send and get back)
     app/models.py     the customers, orders and payments tables as ORM classes
     app/db.py         the database connection (engine and sessions)
