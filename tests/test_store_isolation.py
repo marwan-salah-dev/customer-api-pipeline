@@ -41,18 +41,17 @@ def test_health_needs_no_key():
 
 # Check 2: what can you see?
 
-@pytest.mark.parametrize("prefix", ["", "/sql"], ids=["orm", "sql"])
-def test_other_store_cannot_see_or_change_customer(dubai_data, prefix):
+def test_other_store_cannot_see_or_change_customer(dubai_data):
     customer, _, _ = dubai_data
     cid = customer["id"]
-    assert riyadh.get(f"{prefix}/customers").json() == []
-    assert riyadh.get(f"{prefix}/customers/{cid}").status_code == 404
-    assert riyadh.get(f"{prefix}/customers/lookup", params={"email": "ali@example.com"}).status_code == 404
-    assert riyadh.get(f"{prefix}/customers/search", params={"name": "ali"}).json() == []
-    assert riyadh.patch(f"{prefix}/customers/{cid}", json={"name": "Hacked"}).status_code == 404
-    assert riyadh.post(f"{prefix}/customers/{cid}/deactivate").status_code == 404
+    assert riyadh.get("/customers").json() == []
+    assert riyadh.get(f"/customers/{cid}").status_code == 404
+    assert riyadh.get("/customers/lookup", params={"email": "ali@example.com"}).status_code == 404
+    assert riyadh.get("/customers/search", params={"name": "ali"}).json() == []
+    assert riyadh.patch(f"/customers/{cid}", json={"name": "Hacked"}).status_code == 404
+    assert riyadh.post(f"/customers/{cid}/deactivate").status_code == 404
     # and Dubai still sees it, unchanged
-    assert dubai.get(f"{prefix}/customers/{cid}").json()["name"] == "Ali Hassan"
+    assert dubai.get(f"/customers/{cid}").json()["name"] == "Ali Hassan"
 
 
 def test_other_store_cannot_see_or_add_orders(dubai_data):

@@ -47,8 +47,6 @@ def test_old_report_is_not_used(monkeypatch):
 @pytest.mark.parametrize("method, url, body", [
     ("POST", "/customers", {"name": "Sara", "email": "sara@example.com"}),
     ("PATCH", "/customers/1", {"name": "Ali Hassan"}),
-    ("POST", "/sql/customers", {"name": "Sara", "email": "sara@example.com"}),
-    ("PATCH", "/sql/customers/1", {"name": "Ali Hassan"}),
     ("POST", "/customers/1/orders", {"product": "Pallet", "amount": 50}),
     ("POST", "/orders", {"customer_id": 1, "product": "Pallet", "amount": 50}),
     ("POST", "/orders/1/payments", {"amount": 20}),

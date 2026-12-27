@@ -2,8 +2,7 @@
 
     app/main.py       the app, the root address and /health
     app/auth.py       who is calling: X-API-Key header -> store (401 if missing or unknown)
-    app/customers.py  the customer endpoints (ORM version)
-    app/customers_sql.py  the same endpoints written as plain SQL, under /sql/customers
+    app/customers.py  the customer endpoints
     app/orders.py     the order endpoints (an order belongs to a customer)
     app/joins.py      one example of each join type, in the ORM and in plain SQL
     app/payments.py   the payment endpoints (a payment pays part of an order)
@@ -25,7 +24,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.customers import router as customers_router
-from app.customers_sql import router as customers_sql_router
 from app.joins import router as joins_router
 from app.orders import body_router as orders_body_router
 from app.orders import router as orders_router
@@ -52,7 +50,6 @@ async def wait_for_a_slot(request: Request, call_next):
 
 
 app.include_router(customers_router)
-app.include_router(customers_sql_router)
 app.include_router(orders_router)
 app.include_router(orders_body_router)
 app.include_router(joins_router)

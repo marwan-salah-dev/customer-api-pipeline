@@ -1,42 +1,13 @@
 """Tests for the customer endpoints, including the error cases
 (409 duplicate email, 404 unknown id, 422 bad body or bad query).
 
-Every test runs twice: against the ORM version (/customers) and the plain SQL
-version (/sql/customers). Each test starts with an empty table (see conftest.py).
+Each test starts with an empty table (see conftest.py).
 """
 
-import sys
-
-import pytest
 from fastapi.testclient import TestClient
 from app.main import app
 
-client = TestClient(app, headers={"X-API-Key": "dubai-test-key"})   # Dubai's key, see conftest.py
-
-
-class PrefixedClient:
-    """Sends every request with a prefix in front of the path ("/sql" + "/customers")."""
-
-    def __init__(self, prefix):
-        self.prefix = prefix
-
-    def get(self, path, **kwargs):
-        return client.get(self.prefix + path, **kwargs)
-
-    def post(self, path, **kwargs):
-        return client.post(self.prefix + path, **kwargs)
-
-    def patch(self, path, **kwargs):
-        return client.patch(self.prefix + path, **kwargs)
-
-
-@pytest.fixture(autouse=True, params=["", "/sql"], ids=["orm", "sql"])
-def version(request, monkeypatch):
-    # Swap this module's `api` for the chosen version; the tests below call api.get(...) etc.
-    monkeypatch.setattr(sys.modules[__name__], "api", PrefixedClient(request.param))
-
-
-api = PrefixedClient("")
+api = TestClient(app, headers={"X-API-Key": "dubai-test-key"})   # Dubai's key, see conftest.py
 
 
 def add(name, email, phone=None):
