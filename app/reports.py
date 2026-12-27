@@ -26,22 +26,6 @@ BALANCES = """
     ORDER BY customer_id
 """
 
-# The bad join, kept only to show the mistake (tests/test_reports.py runs it).
-# Joining orders and payments in one go gives one row per payment, so an order
-# with 2 payments appears twice and its amount is added twice (fan-out).
-BALANCES_WRONG = """
-    SELECT customers.id AS customer_id,
-           customers.name,
-           COUNT(orders.id) AS order_count,
-           COALESCE(SUM(orders.amount), 0) AS total_ordered,
-           COALESCE(SUM(payments.amount), 0) AS total_paid
-    FROM customers
-    LEFT JOIN orders ON orders.customer_id = customers.id
-    LEFT JOIN payments ON payments.order_id = orders.id
-    GROUP BY customers.id, customers.name
-    ORDER BY customers.id
-"""
-
 
 @router.get("/balances", response_model=list[CustomerBalance])
 def balances(db: Session = Depends(get_db), store: Store = Depends(get_current_store)):
